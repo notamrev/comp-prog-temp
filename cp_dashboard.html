@@ -1,0 +1,1306 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CP schedule</title>
+<style>
+  :root {
+    --bg: #FAFAF9;
+    --surface: #FFFFFF;
+    --surface-alt: #F4F4F5;
+    --border: #E7E5E4;
+    --border-strong: #D6D3D1;
+    --text: #18181B;
+    --text-secondary: #52525B;
+    --text-tertiary: #A1A1AA;
+    --accent: #2563EB;
+    --accent-bg: #EFF6FF;
+    --flag: #B45309;
+    --flag-bg: #FEF3C7;
+    --undone: #B91C1C;
+    --undone-bg: #FEE2E2;
+    --done: #15803D;
+    --done-bg: #DCFCE7;
+    --warn: #92400E;
+    --warn-bg: #FEFCE8;
+    --radius-sm: 6px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0B0B0C;
+      --surface: #161618;
+      --surface-alt: #1F1F22;
+      --border: #2A2A2E;
+      --border-strong: #3A3A3F;
+      --text: #FAFAFA;
+      --text-secondary: #A1A1AA;
+      --text-tertiary: #71717A;
+      --accent: #60A5FA;
+      --accent-bg: rgba(96, 165, 250, 0.12);
+      --flag: #FCD34D;
+      --flag-bg: rgba(252, 211, 77, 0.12);
+      --undone: #FCA5A5;
+      --undone-bg: rgba(252, 165, 165, 0.12);
+      --done: #4ADE80;
+      --done-bg: rgba(74, 222, 128, 0.12);
+      --warn: #FCD34D;
+      --warn-bg: rgba(252, 211, 77, 0.08);
+    }
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 16px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  button { font-family: inherit; }
+  input { font-family: inherit; }
+
+  .container {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 2.25rem 1.75rem 4rem;
+  }
+
+  .layout-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 28px;
+    align-items: start;
+  }
+  .layout-grid.no-sidebar {
+    grid-template-columns: 1fr;
+  }
+  .main-col { min-width: 0; }
+  .sidebar {
+    position: sticky;
+    top: 20px;
+    max-height: calc(100vh - 40px);
+    overflow-y: auto;
+  }
+  @media (max-width: 1000px) {
+    .layout-grid { grid-template-columns: 1fr; }
+    .sidebar { display: none; }
+  }
+
+  .tab-bar {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px;
+    background: var(--surface-alt);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    margin-bottom: 1.5rem;
+  }
+  .tab {
+    padding: 8px 16px;
+    border-radius: var(--radius-sm);
+    font-size: 14px;
+    font-weight: 500;
+    background: transparent;
+    border: none;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: background .12s, color .12s;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active {
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: 0 1px 2px rgba(0,0,0,0.04), 0 0 0 0.5px var(--border);
+  }
+  .tab .count {
+    font-size: 12px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--text-secondary);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .tab.flagged .count { background: var(--flag-bg); color: var(--flag); }
+  .tab.backlog .count { background: var(--undone-bg); color: var(--undone); }
+
+  .prog {
+    display: flex;
+    gap: 3px;
+    margin-bottom: 8px;
+  }
+  .prog-seg {
+    height: 3px;
+    border-radius: 2px;
+    flex: 1;
+    background: var(--border);
+  }
+  .prog-seg.done { background: var(--accent); }
+  .prog-seg.active { background: var(--accent); opacity: 0.45; }
+  .prog-meta {
+    font-size: 13px;
+    color: var(--text-tertiary);
+    margin-bottom: 1.5rem;
+  }
+
+  .phase-header { margin-bottom: 1.25rem; }
+  .phase-title {
+    font-size: 21px;
+    font-weight: 600;
+    color: var(--text);
+    letter-spacing: -0.01em;
+  }
+  .phase-sub {
+    font-size: 14.5px;
+    color: var(--text-secondary);
+    margin-top: 6px;
+  }
+
+  .week-nav {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 1rem;
+    padding: 10px 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+  }
+  .nav-btn {
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: 13.5px;
+    cursor: pointer;
+    background: var(--surface);
+    color: var(--text);
+    font-weight: 500;
+    transition: background .12s, border-color .12s;
+  }
+  .nav-btn:hover:not(:disabled) { background: var(--surface-alt); }
+  .nav-btn:disabled { opacity: 0.4; cursor: default; }
+  .nav-btn.primary {
+    background: #2563EB;
+    color: #FFFFFF;
+    border-color: #2563EB;
+  }
+  .nav-btn.primary:hover:not(:disabled) {
+    background: #1D4ED8;
+    border-color: #1D4ED8;
+  }
+  .nav-btn.primary:disabled {
+    background: var(--surface);
+    color: var(--text);
+    border-color: var(--border);
+  }
+  .week-label {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .week-focus {
+    font-size: 14.5px;
+    color: var(--text-secondary);
+    flex: 1;
+  }
+
+  .week-card {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 12px 16px;
+    margin-bottom: 0.75rem;
+    font-size: 14px;
+  }
+  .week-card.empty { display: none; }
+  .week-card.flagged { background: var(--flag-bg); border-left: 3px solid var(--flag); }
+  .week-card.backlog { background: var(--undone-bg); border-left: 3px solid var(--undone); }
+  .week-card-title {
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 8px;
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .week-card-list { display: flex; flex-direction: column; gap: 5px; }
+  .week-card-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text-secondary);
+  }
+  .week-card-item .day {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-tertiary);
+    min-width: 36px;
+    font-weight: 600;
+  }
+  .week-card-item .icons {
+    display: inline-flex;
+    gap: 3px;
+    align-items: center;
+  }
+
+  .day-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .day-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 14px 16px;
+  }
+  .day-card.weekend { grid-column: 1 / -1; }
+  @media (max-width: 720px) {
+    .day-grid { grid-template-columns: 1fr; }
+  }
+
+  .day-name {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-tertiary);
+    margin-bottom: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .day-card.weekend .day-name { color: var(--accent); }
+  .day-budget { font-weight: 500; color: var(--text-tertiary); }
+
+  .slot {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 3px 0;
+  }
+  .slot-time {
+    flex-shrink: 0;
+    font-size: 12px;
+    color: var(--text-tertiary);
+    min-width: 42px;
+    padding-top: 5px;
+    font-variant-numeric: tabular-nums;
+  }
+  .slot-pill {
+    flex: 1;
+    font-size: 14px;
+    padding: 4px 11px;
+    border-radius: var(--radius-sm);
+    line-height: 1.45;
+    border: 1px solid transparent;
+  }
+  .slot.is-undone .slot-pill { text-decoration: line-through; opacity: 0.55; }
+  .slot.is-flagged .slot-pill { box-shadow: inset 0 0 0 1px var(--flag); }
+  .slot.is-done .slot-pill { text-decoration: line-through; opacity: 0.55; }
+
+  .slot-marks {
+    display: inline-flex;
+    gap: 2px;
+    padding-top: 2px;
+    flex-shrink: 0;
+  }
+  .mark-btn {
+    width: 24px;
+    height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    border-radius: var(--radius-sm);
+    color: var(--text-secondary);
+    transition: background .12s, color .12s;
+  }
+  .mark-btn:hover { background: var(--surface-alt); color: var(--text); }
+  .mark-btn.flag-btn.active { color: var(--flag); background: var(--flag-bg); }
+  .mark-btn.undone-btn.active { color: var(--undone); background: var(--undone-bg); }
+  .mark-btn.done-btn.active { color: var(--done); background: var(--done-bg); }
+
+  .p-blue   { background: #EFF6FF; color: #1E40AF; }
+  .p-green  { background: #F0FDF4; color: #15803D; }
+  .p-amber  { background: #FFFBEB; color: #B45309; }
+  .p-teal   { background: #F0FDFA; color: #0F766E; }
+  .p-gray   { background: #F4F4F5; color: #52525B; }
+  .p-purple { background: #F5F3FF; color: #6D28D9; }
+  .p-coral  { background: #FFF1F2; color: #BE123C; }
+  @media (prefers-color-scheme: dark) {
+    .p-blue   { background: rgba(59, 130, 246, 0.14); color: #93C5FD; }
+    .p-green  { background: rgba(34, 197, 94, 0.14); color: #86EFAC; }
+    .p-amber  { background: rgba(245, 158, 11, 0.14); color: #FCD34D; }
+    .p-teal   { background: rgba(20, 184, 166, 0.14); color: #5EEAD4; }
+    .p-gray   { background: rgba(161, 161, 170, 0.14); color: #D4D4D8; }
+    .p-purple { background: rgba(139, 92, 246, 0.14); color: #C4B5FD; }
+    .p-coral  { background: rgba(244, 63, 94, 0.14); color: #FDA4AF; }
+  }
+
+  .backlog-group { margin-bottom: 1.5rem; }
+  .backlog-group-title {
+    font-size: 14.5px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 10px;
+  }
+  .backlog-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 14px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    margin-bottom: 6px;
+    font-size: 14px;
+  }
+  .backlog-item .day-tag {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-tertiary);
+    min-width: 36px;
+    font-weight: 600;
+  }
+  .backlog-item .b-label { flex: 1; color: var(--text); }
+  .backlog-item .b-icons { display: inline-flex; gap: 6px; }
+  .backlog-item .b-actions { display: inline-flex; gap: 4px; }
+  .backlog-item .b-actions button {
+    padding: 4px 11px;
+    font-size: 12.5px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    font-weight: 500;
+  }
+  .backlog-item .b-actions button:hover {
+    background: var(--surface-alt);
+    color: var(--text);
+  }
+  .backlog-empty {
+    font-size: 14.5px;
+    color: var(--text-tertiary);
+    padding: 2rem 1rem;
+    text-align: center;
+    background: var(--surface);
+    border: 1px dashed var(--border);
+    border-radius: var(--radius-md);
+  }
+
+  .footer {
+    margin-top: 2rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--border);
+  }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-bottom: 1rem;
+  }
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    color: var(--text-secondary);
+  }
+  .legend-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
+  .legend-icon {
+    width: 13px;
+    height: 13px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12.5px;
+    color: var(--text-tertiary);
+  }
+  .toolbar .saved-info { flex: 1; }
+  .toolbar .saved-info.stale {
+    color: var(--flag);
+    font-weight: 500;
+  }
+  .toolbar button {
+    padding: 5px 12px;
+    font-size: 12.5px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+    font-weight: 500;
+  }
+  .toolbar button:hover { background: var(--surface-alt); }
+
+  .sidebar-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 14px 16px;
+    margin-bottom: 12px;
+  }
+  .sidebar-section.flagged { border-left: 3px solid var(--flag); }
+  .sidebar-section.backlog { border-left: 3px solid var(--undone); }
+  .sidebar-title {
+    font-weight: 600;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text);
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .sidebar-title .badge {
+    font-size: 11px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .sidebar-section.flagged .badge { background: var(--flag-bg); color: var(--flag); }
+  .sidebar-section.backlog .badge { background: var(--undone-bg); color: var(--undone); }
+  .sidebar-section .icon { color: var(--flag); display: inline-flex; }
+  .sidebar-section.backlog .icon { color: var(--undone); }
+  .sidebar-empty {
+    font-size: 13px;
+    color: var(--text-tertiary);
+  }
+  .sidebar-item {
+    padding: 8px 0;
+    border-top: 1px solid var(--border);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .sidebar-item:first-of-type { border-top: none; padding-top: 0; }
+  .sidebar-item:last-of-type { padding-bottom: 0; }
+  .sidebar-item:hover .sidebar-item-label { color: var(--accent); }
+  .sidebar-item-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .sidebar-item-meta {
+    font-size: 11px;
+    color: var(--text-tertiary);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-weight: 600;
+  }
+  .sidebar-item-label {
+    color: var(--text);
+    font-size: 13px;
+    line-height: 1.45;
+    transition: color .12s;
+  }
+  .sidebar-clear {
+    font-size: 11px;
+    padding: 2px 9px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    white-space: nowrap;
+    font-weight: 500;
+    flex-shrink: 0;
+  }
+  .sidebar-clear:hover {
+    background: var(--surface-alt);
+    color: var(--text);
+    border-color: var(--border-strong);
+  }
+
+  .rating-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .rating-field label {
+    display: block;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-tertiary);
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+  .rating-field input {
+    width: 100%;
+    padding: 6px 9px;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg);
+    color: var(--text);
+  }
+  .rating-field input:focus { outline: none; border-color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <nav class="tab-bar" id="phaseTabs"></nav>
+
+  <div class="layout-grid" id="layoutGrid">
+  <div class="main-col">
+  <main id="phaseView">
+    <div class="prog" id="progBar"></div>
+    <div class="prog-meta" id="totalBar"></div>
+
+    <div class="phase-header">
+      <div class="phase-title" id="phaseTitle"></div>
+      <div class="phase-sub" id="phaseSub"></div>
+    </div>
+
+    <div class="week-nav">
+      <button class="nav-btn" id="prevBtn" onclick="changeWeek(-1)">← prev</button>
+      <span class="week-label" id="weekLabel"></span>
+      <span class="week-focus" id="weekFocus"></span>
+      <button class="nav-btn primary" id="nextBtn" onclick="changeWeek(1)">next →</button>
+    </div>
+
+    <div class="week-card flagged empty" id="weekFlagged"></div>
+    <div class="week-card backlog empty" id="weekBacklog"></div>
+
+    <div class="day-grid" id="dayGrid"></div>
+  </main>
+
+  <main id="flaggedView" style="display:none">
+    <div class="phase-header">
+      <div class="phase-title">Flagged for revision</div>
+      <div class="phase-sub">Topics you flagged as hard. Click "Open week" to jump back, or "Revised" once you've reviewed it.</div>
+    </div>
+    <div id="flaggedList"></div>
+  </main>
+
+  <main id="backlogView" style="display:none">
+    <div class="phase-header">
+      <div class="phase-title">Backlog</div>
+      <div class="phase-sub">Items you marked undone. Clear these over the weekend. Click "Open week" to jump back, or "Mark done" once completed.</div>
+    </div>
+    <div id="backlogList"></div>
+  </main>
+  </div>
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-section" id="sidebarRating">
+      <div class="sidebar-title"><span>Rating tracker</span></div>
+      <div class="rating-grid">
+        <div class="rating-field">
+          <label for="cfRatingInput">Codeforces</label>
+          <input type="number" id="cfRatingInput" placeholder="—" oninput="updateRating('cf', this.value)">
+        </div>
+        <div class="rating-field">
+          <label for="atRatingInput">AtCoder</label>
+          <input type="number" id="atRatingInput" placeholder="—" oninput="updateRating('at', this.value)">
+        </div>
+      </div>
+    </div>
+    <div class="sidebar-section flagged" id="sidebarFlagged"></div>
+    <div class="sidebar-section backlog" id="sidebarBacklog"></div>
+  </aside>
+  </div>
+
+  <footer class="footer">
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:#2563EB"></div> USACO Guide reading</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#15803D"></div> CSES / CF solving</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#0F766E"></div> Template library</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#BE123C"></div> Contest</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#6D28D9"></div> Upsolve / RCA note</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#52525B"></div> Light review</div>
+      <div class="legend-item"><span class="legend-icon" style="color:var(--flag)">&#9873;</span> Flag for revision</div>
+      <div class="legend-item"><span class="legend-icon" style="color:var(--undone)">&#9888;</span> Mark undone</div>
+      <div class="legend-item"><span class="legend-icon" style="color:var(--done)">&#10003;</span> Mark done</div>
+    </div>
+    <div class="toolbar">
+      <span class="saved-info" id="savedInfo">No saves yet</span>
+      <button onclick="exportState()" title="Download progress as JSON — commit to git for durable backup">Export</button>
+      <button onclick="document.getElementById('importFile').click()" title="Restore progress from a JSON file">Import</button>
+      <button onclick="if(confirm('Clear all flags and undone marks? This cannot be undone unless you exported.')) clearState()">Clear all</button>
+      <input type="file" id="importFile" accept="application/json" style="display:none" onchange="importState(event)">
+    </div>
+  </footer>
+</div>
+
+<script>
+const phases = [
+  {
+    id: 1, label: "Phase 1", sub: "Weeks 1–4 · Foundations (Bronze-equivalent)",
+    weeks: [
+      { label: "Week 1", focus: "Implementation + math basics",
+        mon: [["18m","USACO Guide: implementation & simulation, careful edge cases","p-blue"],["25m","CSES: Introductory Problems (first half)","p-green"]],
+        tue: [["18m","USACO Guide: brute force done correctly, complexity sanity checks","p-blue"],["25m","CSES: Introductory Problems (second half)","p-green"]],
+        wed: [["18m","USACO Guide: modular arithmetic, GCD/LCM","p-blue"],["25m","CF: rating 800–1000 problems, tag = math","p-green"]],
+        thu: [["18m","USACO Guide: sieve of Eratosthenes, fast exponentiation","p-blue"],["25m","CF: rating 800–1000 problems, tag = implementation","p-green"]],
+        fri: [["18m","USACO Guide: review week's topics","p-blue"],["25m","CF: mixed practice set","p-green"],["15m","Template lib: start init.cpp / io snippets","p-teal"]],
+        sat: [["2h","Virtual contest: CF Div2 (untimed, focus on A/B)","p-coral"]],
+        sun: [["30m","Upsolve unsolved problems + write one 'what went wrong' sentence per miss","p-purple"],["20m","Light review: implementation + math recap","p-gray"]]
+      },
+      { label: "Week 2", focus: "Greedy + sorting/searching",
+        mon: [["18m","USACO Guide: greedy — exchange argument intuition","p-blue"],["25m","CSES: Sorting and Searching (first half)","p-green"]],
+        tue: [["18m","USACO Guide: greedy — sorting-based greedy problems","p-blue"],["25m","CSES: Sorting and Searching (second half)","p-green"]],
+        wed: [["18m","USACO Guide: custom comparators, stable sort pitfalls","p-blue"],["25m","CF: rating 900–1100, tag = greedy","p-green"]],
+        thu: [["18m","USACO Guide: binary search on sorted arrays","p-blue"],["25m","CF: rating 900–1100, tag = binary search","p-green"]],
+        fri: [["18m","USACO Guide: review week's topics","p-blue"],["25m","CF: mixed practice set","p-green"],["15m","Template lib: fast I/O, common comparators","p-teal"]],
+        sat: [["2h","Virtual contest: CF Div2 (timed from this week)","p-coral"]],
+        sun: [["30m","Upsolve + RCA note per missed problem","p-purple"],["20m","Light review: greedy + binary search recap","p-gray"]]
+      },
+      { label: "Week 3", focus: "Two pointers + prefix sums",
+        mon: [["18m","USACO Guide: two pointers","p-blue"],["25m","CSES: covered by Sorting and Searching two-pointer set","p-green"]],
+        tue: [["18m","USACO Guide: sliding window","p-blue"],["25m","CF: rating 1000–1200, tag = two pointers","p-green"]],
+        wed: [["18m","USACO Guide: prefix sums","p-blue"],["25m","CF: rating 1000–1200, tag = prefix sums","p-green"]],
+        thu: [["18m","USACO Guide: difference arrays","p-blue"],["25m","CF: mixed practice set","p-green"]],
+        fri: [["18m","USACO Guide: review week's topics","p-blue"],["25m","CF: mixed practice set","p-green"],["15m","Template lib: sliding window + prefix sum snippets","p-teal"]],
+        sat: [["2h","Virtual contest: CF Div2","p-coral"]],
+        sun: [["30m","Upsolve + RCA note per missed problem","p-purple"],["20m","Light review: two pointers + prefix sums recap","p-gray"]]
+      },
+      { label: "Week 4", focus: "DSU + graph basics",
+        mon: [["18m","USACO Guide: union-find — union by rank/size","p-blue"],["25m","CSES: Graph Algorithms (DSU-relevant problems)","p-green"]],
+        tue: [["18m","USACO Guide: union-find — path compression","p-blue"],["25m","CF: rating 1100–1300, tag = dsu","p-green"]],
+        wed: [["18m","USACO Guide: graph basics — BFS, grid traversal","p-blue"],["25m","CSES: Graph Algorithms (BFS/DFS set)","p-green"]],
+        thu: [["18m","USACO Guide: graph basics — DFS, connected components","p-blue"],["25m","CF: rating 1100–1300, tag = graphs","p-green"]],
+        fri: [["18m","USACO Guide: Phase 1 review — connect the dots","p-blue"],["25m","CF: mixed practice set","p-green"],["15m","Template lib: DSU + BFS/DFS templates","p-teal"]],
+        sat: [["2h","Virtual contest: CF Div2","p-coral"]],
+        sun: [["30m","Upsolve + RCA note per missed problem","p-purple"],["20m","Phase 1 wrap-up: re-solve one problem per topic from memory","p-gray"]]
+      }
+    ]
+  },
+  {
+    id: 2, label: "Phase 2", sub: "Weeks 5–8 · Graphs + Intro DP (Silver-equivalent)",
+    weeks: [
+      { label: "Week 5", focus: "DP intro — 1D/2D, knapsack, LIS",
+        mon: [["18m","USACO Guide: intro to DP — 1D DP, memoization vs tabulation","p-blue"],["25m","CSES: Dynamic Programming (first third)","p-green"]],
+        tue: [["18m","USACO Guide: 2D DP — grid paths, edit distance","p-blue"],["25m","CSES: Dynamic Programming (second third)","p-green"]],
+        wed: [["18m","USACO Guide: knapsack variants — 0/1, unbounded","p-blue"],["25m","CF: rating 1200–1400, tag = dp","p-green"]],
+        thu: [["18m","USACO Guide: LIS — O(n log n) formulation","p-blue"],["25m","CF: rating 1200–1400, tag = dp","p-green"]],
+        fri: [["18m","USACO Guide: review week's topics","p-blue"],["25m","CF: mixed practice set","p-green"],["15m","Template lib: DP state-transition notes","p-teal"]],
+        sat: [["2h","Virtual contest: CF Div2","p-coral"]],
+        sun: [["30m","Upsolve + RCA note per missed problem","p-purple"],["20m","Light review: DP intro recap","p-gray"]]
+      },
+      { label: "Week 6", focus: "Graph shortest paths",
+        mon: [["18m","USACO Guide: Dijkstra — implementation, priority queue","p-blue"],["25m","CSES: Graph Algorithms (shortest path set)","p-green"]],
+        tue: [["18m","USACO Guide: Bellman-Ford — negative edges, cycle detection","p-blue"],["25m","CF: rating 1200–1400, tag = shortest paths","p-green"]],
+        wed: [["18m","USACO Guide: Floyd-Warshall — all-pairs shortest paths","p-blue"],["25m","CF: rating 1200–1400, tag = graphs","p-green"]],
+        thu: [["18m","USACO Guide: graph modeling — when to pick which algorithm","p-blue"],["25m","CF: mixed practice set","p-green"]],
+        fri: [["18m","USACO Guide: review week's topics","p-blue"],["25m","CF: mixed practice set","p-green"],["15m","Template lib: Dijkstra/Bellman-Ford/Floyd-Warshall templates","p-teal"]],
+        sat: [["2h","Virtual contest: CF Div2","p-coral"]],
+        sun: [["30m","Upsolve + RCA note per missed problem","p-purple"],["20m","Light review: shortest-path algorithm choice recap","p-gray"]]
+      },
+      { label: "Week 7", focus: "Topological sort + binary search on answer",
+        mon: [["18m","USACO Guide: topological sort — Kahn's algorithm, DFS-based","p-blue"],["25m","CSES: Graph Algorithms (topo sort set)","p-green"]],
+        tue: [["18m","USACO Guide: cycle detection in directed graphs","p-blue"],["25m","CF: rating 1300–1500, tag = graphs, dfs and similar","p-green"]],
+        wed: [["18m","USACO Guide: binary search on the answer — recognizing the pattern","p-blue"],["25m","CF: rating 1300–1500, tag = binary search","p-green"]],
+        thu: [["18m","USACO Guide: binary search on the answer — monotonicity proofs","p-blue"],["25m","CF: mixed practice set","p-green"]],
+        fri: [["18m","USACO Guide: review week's topics","p-blue"],["25m","CF: mixed practice set","p-green"],["15m","Template lib: topo sort + binary-search-on-answer skeleton","p-teal"]],
+        sat: [["2h","Virtual contest: CF Div2","p-coral"]],
+        sun: [["30m","Upsolve + RCA note per missed problem","p-purple"],["20m","Light review: topo sort + BS-on-answer recap","p-gray"]]
+      },
+      { label: "Week 8", focus: "Number theory + bitmask basics",
+        mon: [["18m","USACO Guide: modular inverse, Fermat's little theorem","p-blue"],["25m","CSES: Introductory Problems / number theory set","p-green"]],
+        tue: [["18m","USACO Guide: Euler's totient function","p-blue"],["25m","CF: rating 1300–1500, tag = number theory","p-green"]],
+        wed: [["18m","USACO Guide: divisor counting, prime factorization","p-blue"],["25m","CF: rating 1300–1500, tag = number theory","p-green"]],
+        thu: [["18m","USACO Guide: bitmask basics — subset enumeration","p-blue"],["25m","CF: mixed practice set","p-green"]],
+        fri: [["18m","USACO Guide: Phase 2 review — connect the dots","p-blue"],["25m","CF: mixed practice set","p-green"],["15m","Template lib: number theory + bitmask snippets","p-teal"]],
+        sat: [["2h","Virtual contest: CF Div2","p-coral"]],
+        sun: [["30m","Upsolve + RCA note per missed problem","p-purple"],["20m","Phase 2 wrap-up: re-solve one problem per topic from memory","p-gray"]]
+      }
+    ]
+  },
+  {
+    id: 3, label: "Phase 3", sub: "Weeks 9–12 · Advanced DS + DP (Gold-equivalent)",
+    weeks: [
+      { label: "Week 9", focus: "Bitmask DP + tree DP",
+        mon: [["18m","USACO Guide: bitmask DP — traveling salesman style problems","p-blue"],["25m","CF: rating 1400–1600, tag = bitmask, dp","p-green"]],
+        tue: [["18m","USACO Guide: bitmask DP — profile DP intro","p-blue"],["25m","CF: rating 1400–1600, tag = dp","p-green"]],
+        wed: [["18m","USACO Guide: tree DP — subtree aggregation","p-blue"],["25m","CSES: Tree Algorithms (DP set)","p-green"]],
+        thu: [["18m","USACO Guide: tree DP — reroot technique intro","p-blue"],["25m","CF: mixed practice set","p-green"]],
+        fri: [["18m","USACO Guide: review week's topics","p-blue"],["25m","CF: mixed practice set","p-green"],["15m","Template lib: bitmask DP + tree DP skeletons","p-teal"]],
+        sat: [["2h","Virtual contest: CF Div2/Div3","p-coral"]],
+        sun: [["30m","Upsolve + RCA note per missed problem","p-purple"],["20m","Light review: bitmask + tree DP recap","p-gray"]]
+      },
+      { label: "Week 10", focus: "Interval DP + digit DP",
+        mon: [["18m","USACO Guide: interval DP — matrix chain, palindrome partitioning","p-blue"],["25m","CF: rating 1400–1600, tag = dp, intervals","p-green"]],
+        tue: [["18m","USACO Guide: interval DP — practice set","p-blue"],["25m","CF: rating 1400–1600, tag = dp","p-green"]],
+        wed: [["18m","USACO Guide: digit DP — counting with digit constraints","p-blue"],["25m","CF: rating 1400–1600, tag = digit dp","p-green"]],
+        thu: [["18m","USACO Guide: digit DP — practice set","p-blue"],["25m","CF: mixed practice set","p-green"]],
+        fri: [["18m","USACO Guide: review week's topics","p-blue"],["25m","CF: mixed practice set","p-green"],["15m","Template lib: interval DP + digit DP skeletons","p-teal"]],
+        sat: [["2h","Virtual contest: CF Div2/Div3","p-coral"]],
+        sun: [["30m","Upsolve + RCA note per missed problem","p-purple"],["20m","Light review: interval + digit DP recap","p-gray"]]
+      },
+      { label: "Week 11", focus: "Segment trees",
+        mon: [["18m","USACO Guide: segment trees — point update, range query","p-blue"],["25m","CSES: Range Queries (segment tree set)","p-green"]],
+        tue: [["18m","USACO Guide: segment trees — range update, lazy propagation","p-blue"],["25m","CF: rating 1500–1700, tag = data structures","p-green"]],
+        wed: [["18m","USACO Guide: segment trees — common variants (min/max/sum combos)","p-blue"],["25m","CF: rating 1500–1700, tag = trees","p-green"]],
+        thu: [["18m","USACO Guide: segment tree practice — build from memory","p-blue"],["25m","CF: mixed practice set","p-green"]],
+        fri: [["18m","USACO Guide: review week's topics","p-blue"],["25m","CF: mixed practice set","p-green"],["15m","Template lib: segment tree (iterative + lazy) into templates/","p-teal"]],
+        sat: [["2h","Virtual contest: CF Div2/Div3","p-coral"]],
+        sun: [["30m","Upsolve + RCA note per missed problem","p-purple"],["20m","Light review: segment tree recap, rebuild from scratch once","p-gray"]]
+      },
+      { label: "Week 12", focus: "Fenwick tree + binary lifting/LCA",
+        mon: [["18m","USACO Guide: Fenwick tree (BIT) — point update, prefix query","p-blue"],["25m","CSES: Range Queries (BIT set)","p-green"]],
+        tue: [["18m","USACO Guide: Fenwick tree — range update, range query variant","p-blue"],["25m","CF: rating 1500–1700, tag = data structures","p-green"]],
+        wed: [["18m","USACO Guide: binary lifting — sparse ancestor jumps","p-blue"],["25m","CSES: Tree Algorithms (LCA set)","p-green"]],
+        thu: [["18m","USACO Guide: LCA via binary lifting, Euler tour technique","p-blue"],["25m","CF: mixed practice set","p-green"]],
+        fri: [["18m","USACO Guide: Phase 3 review — connect the dots","p-blue"],["25m","CF: mixed practice set","p-green"],["15m","Template lib: Fenwick tree + binary lifting/LCA into templates/","p-teal"]],
+        sat: [["2h","Virtual contest: CF Div2/Div3","p-coral"]],
+        sun: [["30m","Upsolve + RCA note per missed problem","p-purple"],["20m","Phase 3 wrap-up: re-implement one DS per topic from memory","p-gray"]]
+      }
+    ]
+  },
+  {
+    id: 4, label: "Phase 4", sub: "Weeks 13–16 · Contest-Ready (Platinum-intro)",
+    weeks: [
+      { label: "Week 13", focus: "Sqrt decomposition + HLD intro",
+        mon: [["18m","USACO Guide: sqrt decomposition — block-based range queries","p-blue"],["25m","CF: rating 1600–1800, tag = data structures","p-green"]],
+        tue: [["18m","USACO Guide: sqrt decomposition — practice set","p-blue"],["25m","CF: mixed practice set","p-green"]],
+        wed: [["18m","USACO Guide: heavy-light decomposition — chain decomposition intuition","p-blue"],["25m","CSES: Tree Algorithms (HLD-adjacent set)","p-green"]],
+        thu: [["18m","USACO Guide: HLD — path queries via segment tree on chains","p-blue"],["25m","CF: mixed practice set","p-green"]],
+        fri: [["18m","USACO Guide: review week's topics","p-blue"],["25m","CF: mixed practice set","p-green"],["15m","Template lib: sqrt decomposition + HLD skeleton","p-teal"]],
+        sat: [["2h","Virtual contest: CF Div2/Div3","p-coral"]],
+        sun: [["30m","Upsolve + RCA note per missed problem","p-purple"],["20m","Light review: sqrt decomposition + HLD recap","p-gray"]]
+      },
+      { label: "Week 14", focus: "Sparse tables + Mo's algorithm",
+        mon: [["18m","USACO Guide: sparse tables — O(1) RMQ via sparse table","p-blue"],["25m","CSES: Range Queries (sparse table set)","p-green"]],
+        tue: [["18m","USACO Guide: sparse table — practice set","p-blue"],["25m","CF: rating 1600–1800, tag = data structures","p-green"]],
+        wed: [["18m","USACO Guide: Mo's algorithm — offline query reordering","p-blue"],["25m","CF: mixed practice set","p-green"]],
+        thu: [["18m","USACO Guide: Mo's algorithm — practice set","p-blue"],["25m","CF: mixed practice set","p-green"]],
+        fri: [["18m","USACO Guide: review week's topics","p-blue"],["25m","CF: mixed practice set","p-green"],["15m","Template lib: sparse table + Mo's algorithm skeleton","p-teal"]],
+        sat: [["2h","Virtual contest: CF Div2/Div3 (or live contest if timing aligns)","p-coral"]],
+        sun: [["30m","Upsolve + RCA note per missed problem","p-purple"],["20m","Light review: sparse table + Mo's recap","p-gray"]]
+      },
+      { label: "Week 15", focus: "String algorithms",
+        mon: [["18m","USACO Guide: KMP — prefix function, pattern matching","p-blue"],["25m","CSES: String Algorithms (KMP set)","p-green"]],
+        tue: [["18m","USACO Guide: Z-function — construction and applications","p-blue"],["25m","CF: rating 1600–1800, tag = strings","p-green"]],
+        wed: [["18m","USACO Guide: string hashing — polynomial hashing, collision avoidance","p-blue"],["25m","CF: mixed practice set","p-green"]],
+        thu: [["18m","USACO Guide: tries — basic trie, applications","p-blue"],["25m","CF: mixed practice set","p-green"]],
+        fri: [["18m","USACO Guide: review week's topics","p-blue"],["25m","CF: mixed practice set","p-green"],["15m","Template lib: KMP/Z-function/hashing/trie skeletons","p-teal"]],
+        sat: [["2h","Virtual contest: CF Div2/Div3 (or live contest)","p-coral"]],
+        sun: [["30m","Upsolve + RCA note per missed problem","p-purple"],["20m","Light review: string algorithms recap","p-gray"]]
+      },
+      { label: "Week 16", focus: "Centroid decomposition + contest strategy",
+        mon: [["18m","USACO Guide: centroid decomposition — intro, one worked example","p-blue"],["25m","CF: rating 1700–1900, tag = trees","p-green"]],
+        tue: [["18m","USACO Guide: centroid decomposition — second worked example","p-blue"],["25m","CF: mixed practice set","p-green"]],
+        wed: [["18m","Contest strategy: problem triage under time pressure, when to switch","p-blue"],["25m","CF: rating 1700–1900, mixed tags","p-green"]],
+        thu: [["18m","Contest strategy: partial-credit mindset (USACO-style subtasks)","p-blue"],["25m","CF: mixed practice set","p-green"]],
+        fri: [["18m","16-week review — weakest topic, one more pass","p-blue"],["25m","CF: mixed practice set","p-green"],["15m","Template lib: final cleanup — organize templates/ by category","p-teal"]],
+        sat: [["2h","Full-length contest — treat as a real rating attempt","p-coral"]],
+        sun: [["30m","Upsolve + RCA note per missed problem","p-purple"],["20m","16-week retro: rating trend, patterns that stuck, plan next block","p-gray"]]
+      }
+    ]
+  }
+];
+
+const DAYS = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+const DAY_KEYS = ["mon","tue","wed","thu","fri","sat","sun"];
+const WEEKEND = [5,6];
+const STORAGE_KEY = "cpSchedule.state.v1";
+
+const FLAG_SVG = '<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M5 3a1 1 0 0 0-1 1v17h2v-7h10.586L17 12.5 16.586 11H6V4a1 1 0 0 0-1-1zM6 5h9.382l.553 1.106L17.118 9H6V5z"/></svg>';
+const EXCL_SVG = '<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-1-5h2v2h-2zm0-8h2v6h-2z"/></svg>';
+const DONE_SVG = '<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>';
+
+let state = loadStateFromLocalStorage();
+let currentPhase = 0;
+let currentWeek = 0;
+let viewMode = "phase";
+let serverAvailable = false;
+
+function loadStateFromLocalStorage() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return { version: 1, items: {}, ratings: {}, lastModified: null, lastExported: null };
+    const parsed = JSON.parse(raw);
+    return { version: 1, items: {}, ratings: {}, lastModified: null, lastExported: null, ...parsed };
+  } catch (e) {
+    return { version: 1, items: {}, ratings: {}, lastModified: null, lastExported: null };
+  }
+}
+
+async function loadStateFromServer() {
+  try {
+    const res = await fetch("/cp-progress.json", { cache: "no-store" });
+    if (!res.ok) return null;
+    const parsed = await res.json();
+    if (typeof parsed !== "object" || !parsed.items) return null;
+    serverAvailable = true;
+    return { version: 1, items: {}, ratings: {}, lastModified: null, lastExported: null, ...parsed };
+  } catch (e) {
+    return null;
+  }
+}
+
+function saveState() {
+  state.lastModified = new Date().toISOString();
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  if (serverAvailable) {
+    fetch("/api/save?target=cp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(state),
+    }).catch(() => { serverAvailable = false; });
+  }
+  updateSavedInfo();
+}
+
+function updateRating(judge, value) {
+  if (!state.ratings) state.ratings = {};
+  state.ratings[judge] = value === "" ? null : Number(value);
+  saveState();
+}
+
+function slotId(phaseIdx, weekIdx, dayKey, slotIdx) {
+  return `p${phaseIdx}-w${weekIdx}-${dayKey}-${slotIdx}`;
+}
+
+function getMark(id) {
+  return state.items[id] || { flag: false, undone: false, done: false };
+}
+
+function toggleMark(id, key) {
+  const cur = { ...getMark(id) };
+  cur[key] = !cur[key];
+  if (!cur.flag && !cur.undone && !cur.done) {
+    delete state.items[id];
+  } else {
+    state.items[id] = cur;
+  }
+  saveState();
+  renderAll();
+}
+
+function clearKey(id, key) {
+  const cur = { ...getMark(id) };
+  cur[key] = false;
+  if (!cur.flag && !cur.undone && !cur.done) {
+    delete state.items[id];
+  } else {
+    state.items[id] = cur;
+  }
+  saveState();
+  renderAll();
+}
+
+function clearState() {
+  state = { version: 1, items: {}, ratings: state.ratings, lastModified: null, lastExported: state.lastExported };
+  saveState();
+  renderAll();
+}
+
+function exportState() {
+  state.lastExported = new Date().toISOString();
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  if (serverAvailable) {
+    fetch("/api/save?target=cp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(state),
+    }).catch(() => { serverAvailable = false; });
+  }
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  const stamp = new Date().toISOString().slice(0, 10);
+  a.href = url;
+  a.download = `cp-progress-${stamp}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  updateSavedInfo();
+}
+
+function importState(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const parsed = JSON.parse(e.target.result);
+      if (typeof parsed !== "object" || !parsed.items) throw new Error("Bad format");
+      if (!confirm(`Import ${Object.keys(parsed.items).length} items? This will overwrite current state.`)) return;
+      state = { version: 1, items: {}, ratings: {}, lastModified: null, lastExported: null, ...parsed };
+      saveState();
+      renderAll();
+    } catch (err) {
+      alert("Could not import: " + err.message);
+    }
+  };
+  reader.readAsText(file);
+  event.target.value = "";
+}
+
+function fmtAge(iso) {
+  if (!iso) return null;
+  const ms = Date.now() - new Date(iso).getTime();
+  const mins = Math.floor(ms / 60000);
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  return `${days}d ago`;
+}
+
+function updateSavedInfo() {
+  const el = document.getElementById("savedInfo");
+  const parts = [];
+  parts.push(state.lastModified ? `Saved ${fmtAge(state.lastModified)}` : "No saves yet");
+  if (serverAvailable) {
+    parts.push("synced to cp-progress.json");
+    el.textContent = parts.join(" · ");
+    el.classList.remove("stale");
+    return;
+  }
+  parts.push(state.lastExported ? `exported ${fmtAge(state.lastExported)}` : "never exported");
+  el.textContent = parts.join(" · ");
+  const exportedMs = state.lastExported ? Date.now() - new Date(state.lastExported).getTime() : Infinity;
+  const stale = (!state.lastExported || exportedMs > 7 * 24 * 3600 * 1000) && Object.keys(state.items).length > 0;
+  el.classList.toggle("stale", stale);
+}
+
+function backlogCount() {
+  return Object.values(state.items).filter(m => m.undone).length;
+}
+function flaggedCount() {
+  return Object.values(state.items).filter(m => m.flag).length;
+}
+
+function renderPhaseTabs() {
+  const tabs = document.getElementById("phaseTabs");
+  const phaseButtons = phases.map((p, i) =>
+    `<button class="tab ${viewMode === "phase" && i === currentPhase ? "active" : ""}" onclick="selectPhase(${i})">${p.label}</button>`
+  ).join("");
+  const fcount = flaggedCount();
+  const bcount = backlogCount();
+  const flaggedBtn = `<button class="tab flagged ${viewMode === "flagged" ? "active" : ""}" style="margin-left:auto" onclick="selectFlagged()">Flagged${fcount ? `<span class="count">${fcount}</span>` : ""}</button>`;
+  const backlogBtn = `<button class="tab backlog ${viewMode === "backlog" ? "active" : ""}" onclick="selectBacklog()">Backlog${bcount ? `<span class="count">${bcount}</span>` : ""}</button>`;
+  tabs.innerHTML = phaseButtons + flaggedBtn + backlogBtn;
+}
+
+function renderProgBar() {
+  const bar = document.getElementById("progBar");
+  const total = phases.reduce((a, p) => a + p.weeks.length, 0);
+  let done = 0;
+  for (let i = 0; i < currentPhase; i++) done += phases[i].weeks.length;
+  done += currentWeek;
+  bar.innerHTML = Array.from({ length: total }, (_, i) => {
+    const cls = i < done ? "done" : i === done ? "active" : "future";
+    return `<div class="prog-seg ${cls}"></div>`;
+  }).join("");
+  const wk = done + 1;
+  document.getElementById("totalBar").textContent = `Week ${wk} of ${total} · scheduled position ${Math.round((done / total) * 100)}%`;
+}
+
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+function renderWeek() {
+  const phase = phases[currentPhase];
+  const week = phase.weeks[currentWeek];
+  document.getElementById("phaseTitle").textContent = phase.label + " — " + phase.sub;
+  document.getElementById("phaseSub").textContent = "Weekdays: USACO Guide reading + CSES/CF solving (~35-50m) · Fri: + template lib · Sat: contest · Sun: upsolve + RCA note + light review";
+  document.getElementById("weekLabel").textContent = week.label;
+  document.getElementById("weekFocus").textContent = "· " + week.focus;
+  document.getElementById("prevBtn").disabled = currentPhase === 0 && currentWeek === 0;
+  document.getElementById("nextBtn").disabled = currentPhase === phases.length - 1 && currentWeek === phase.weeks.length - 1;
+
+  renderWeekFlagged();
+  renderWeekBacklog();
+
+  const grid = document.getElementById("dayGrid");
+  grid.innerHTML = DAYS.map((day, i) => {
+    const dk = DAY_KEYS[i];
+    const slots = week[dk] || [];
+    const isWeekend = WEEKEND.includes(i);
+    const slotHtml = slots.map(([time, label, cls], idx) => {
+      const id = slotId(currentPhase + 1, currentWeek + 1, dk, idx);
+      const m = getMark(id);
+      const slotClasses = ["slot"];
+      if (m.flag) slotClasses.push("is-flagged");
+      if (m.undone) slotClasses.push("is-undone");
+      if (m.done) slotClasses.push("is-done");
+      return `<div class="${slotClasses.join(" ")}" data-id="${id}">
+        <span class="slot-time">${time}</span>
+        <span class="slot-pill ${cls}">${escapeHtml(label)}</span>
+        <span class="slot-marks">
+          <button class="mark-btn flag-btn ${m.flag ? "active" : ""}" title="Flag for revision" onclick="toggleMark('${id}','flag')">${FLAG_SVG}</button>
+          <button class="mark-btn undone-btn ${m.undone ? "active" : ""}" title="Mark undone — adds to backlog" onclick="toggleMark('${id}','undone')">${EXCL_SVG}</button>
+          <button class="mark-btn done-btn ${m.done ? "active" : ""}" title="Mark done" onclick="toggleMark('${id}','done')">${DONE_SVG}</button>
+        </span>
+      </div>`;
+    }).join("");
+    return `<div class="day-card ${isWeekend ? "weekend" : ""}">
+      <div class="day-name"><span>${day}</span><span class="day-budget">${isWeekend ? (i === 5 ? "~2h" : "~50m") : "~35-50m"}</span></div>
+      ${slotHtml}
+    </div>`;
+  }).join("");
+}
+
+function findSlot(id) {
+  const m = id.match(/^p(\d+)-w(\d+)-(\w+)-(\d+)$/);
+  if (!m) return null;
+  const phaseIdx = parseInt(m[1]) - 1;
+  const weekIdx = parseInt(m[2]) - 1;
+  const dayKey = m[3];
+  const slotIdx = parseInt(m[4]);
+  const week = phases[phaseIdx] && phases[phaseIdx].weeks[weekIdx];
+  if (!week) return null;
+  const slot = (week[dayKey] || [])[slotIdx];
+  if (!slot) return null;
+  return { phaseIdx, weekIdx, dayKey, slotIdx, slot, week, phase: phases[phaseIdx] };
+}
+
+function renderWeekCard(elId, predicate, title, iconColor, iconSvg) {
+  const el = document.getElementById(elId);
+  const matches = [];
+  for (const id of Object.keys(state.items)) {
+    const info = findSlot(id);
+    if (!info) continue;
+    if (info.phaseIdx !== currentPhase || info.weekIdx !== currentWeek) continue;
+    if (!predicate(state.items[id])) continue;
+    matches.push({ id, ...info, mark: state.items[id] });
+  }
+  if (matches.length === 0) {
+    el.classList.add("empty");
+    el.innerHTML = "";
+    return;
+  }
+  el.classList.remove("empty");
+  matches.sort((a, b) => DAY_KEYS.indexOf(a.dayKey) - DAY_KEYS.indexOf(b.dayKey) || a.slotIdx - b.slotIdx);
+  el.innerHTML = `
+    <div class="week-card-title">${title} · ${matches.length} item${matches.length === 1 ? "" : "s"}</div>
+    <div class="week-card-list">
+      ${matches.map(m => `
+        <div class="week-card-item">
+          <span class="day">${m.dayKey}</span>
+          <span class="icons"><span style="color:${iconColor}">${iconSvg}</span></span>
+          <span>${escapeHtml(m.slot[1])}</span>
+        </div>`).join("")}
+    </div>`;
+}
+
+function renderWeekFlagged() {
+  renderWeekCard("weekFlagged", m => m.flag, "Flagged this week", "var(--flag)", FLAG_SVG);
+}
+
+function renderWeekBacklog() {
+  renderWeekCard("weekBacklog", m => m.undone, "This week's backlog", "var(--undone)", EXCL_SVG);
+}
+
+function renderList(listId, predicate, emptyMsg, clearKeyName, clearLabel) {
+  const list = document.getElementById(listId);
+  const grouped = {};
+  for (const id of Object.keys(state.items)) {
+    if (!predicate(state.items[id])) continue;
+    const info = findSlot(id);
+    if (!info) continue;
+    const key = `${info.phaseIdx}|${info.weekIdx}`;
+    if (!grouped[key]) grouped[key] = { phase: info.phase, week: info.week, phaseIdx: info.phaseIdx, weekIdx: info.weekIdx, items: [] };
+    grouped[key].items.push({ id, ...info, mark: state.items[id] });
+  }
+  const groups = Object.values(grouped).sort((a, b) => a.phaseIdx - b.phaseIdx || a.weekIdx - b.weekIdx);
+  if (groups.length === 0) {
+    list.innerHTML = `<div class="backlog-empty">${emptyMsg}</div>`;
+    return;
+  }
+  list.innerHTML = groups.map(g => `
+    <div class="backlog-group">
+      <div class="backlog-group-title">${g.phase.label} · ${g.week.label} — ${escapeHtml(g.week.focus)} <span style="color:var(--text-tertiary); font-weight:400; font-size:11px;">· ${g.items.length} item${g.items.length === 1 ? "" : "s"}</span></div>
+      ${g.items.sort((a, b) => DAY_KEYS.indexOf(a.dayKey) - DAY_KEYS.indexOf(b.dayKey) || a.slotIdx - b.slotIdx).map(it => `
+        <div class="backlog-item">
+          <span class="day-tag">${it.dayKey}</span>
+          <span class="b-icons">
+            ${it.mark.flag ? `<span style="color:var(--flag)" title="Flagged for revision">${FLAG_SVG}</span>` : ""}
+            ${it.mark.undone ? `<span style="color:var(--undone)" title="Marked undone">${EXCL_SVG}</span>` : ""}
+          </span>
+          <span class="b-label">${escapeHtml(it.slot[1])}</span>
+          <span class="b-actions">
+            <button onclick="jumpTo(${it.phaseIdx},${it.weekIdx})">Open week</button>
+            <button onclick="clearKey('${it.id}','${clearKeyName}')">${clearLabel}</button>
+          </span>
+        </div>`).join("")}
+    </div>`).join("");
+}
+
+function renderBacklog() {
+  renderList(
+    "backlogList",
+    m => m.undone,
+    "Backlog is empty. Mark a topic with the &#9888; icon when you skip it — it'll collect here for the weekend.",
+    "undone",
+    "Mark done"
+  );
+}
+
+function renderFlagged() {
+  renderList(
+    "flaggedList",
+    m => m.flag,
+    "No flagged topics yet. Flag (&#9873;) a topic when it's hard and you want to revisit it.",
+    "flag",
+    "Revised"
+  );
+}
+
+function jumpTo(phaseIdx, weekIdx) {
+  currentPhase = phaseIdx;
+  currentWeek = weekIdx;
+  viewMode = "phase";
+  renderAll();
+}
+
+function selectPhase(i) {
+  currentPhase = i;
+  currentWeek = 0;
+  viewMode = "phase";
+  renderAll();
+}
+
+function selectBacklog() {
+  viewMode = "backlog";
+  renderAll();
+}
+
+function selectFlagged() {
+  viewMode = "flagged";
+  renderAll();
+}
+
+function renderSidebar() {
+  const flaggedItems = [];
+  const backlogItems = [];
+  for (const id of Object.keys(state.items)) {
+    const info = findSlot(id);
+    if (!info) continue;
+    if (info.phaseIdx === currentPhase && info.weekIdx === currentWeek) continue;
+    const mark = state.items[id];
+    if (mark.flag) flaggedItems.push({ id, ...info });
+    if (mark.undone) backlogItems.push({ id, ...info });
+  }
+  const sortFn = (a, b) => a.phaseIdx - b.phaseIdx || a.weekIdx - b.weekIdx || DAY_KEYS.indexOf(a.dayKey) - DAY_KEYS.indexOf(b.dayKey) || a.slotIdx - b.slotIdx;
+  flaggedItems.sort(sortFn);
+  backlogItems.sort(sortFn);
+
+  const renderItems = (items, emptyMsg, clearKeyName, clearLabel) => {
+    if (items.length === 0) return `<div class="sidebar-empty">${emptyMsg}</div>`;
+    return items.map(it => `
+      <div class="sidebar-item" onclick="jumpTo(${it.phaseIdx},${it.weekIdx})" title="Open ${it.phase.label} · ${it.week.label}">
+        <div class="sidebar-item-row">
+          <span class="sidebar-item-meta">P${it.phaseIdx + 1} · W${it.weekIdx + 1} · ${it.dayKey}</span>
+          <button class="sidebar-clear" onclick="event.stopPropagation(); clearKey('${it.id}','${clearKeyName}')">${clearLabel}</button>
+        </div>
+        <div class="sidebar-item-label">${escapeHtml(it.slot[1])}</div>
+      </div>`).join("");
+  };
+
+  document.getElementById("sidebarFlagged").innerHTML = `
+    <div class="sidebar-title"><span class="icon">${FLAG_SVG}</span><span>Flagged elsewhere</span><span class="badge">${flaggedItems.length}</span></div>
+    ${renderItems(flaggedItems, "Nothing flagged in other weeks.", "flag", "Revised")}
+  `;
+  document.getElementById("sidebarBacklog").innerHTML = `
+    <div class="sidebar-title"><span class="icon">${EXCL_SVG}</span><span>Backlog elsewhere</span><span class="badge">${backlogItems.length}</span></div>
+    ${renderItems(backlogItems, "No backlog in other weeks.", "undone", "Done")}
+  `;
+}
+
+function renderRating() {
+  const r = state.ratings || {};
+  const cf = document.getElementById("cfRatingInput");
+  const at = document.getElementById("atRatingInput");
+  if (document.activeElement !== cf) cf.value = r.cf ?? "";
+  if (document.activeElement !== at) at.value = r.at ?? "";
+}
+
+function changeWeek(dir) {
+  currentWeek += dir;
+  if (currentWeek < 0) {
+    currentPhase--;
+    currentWeek = phases[currentPhase].weeks.length - 1;
+  } else if (currentWeek >= phases[currentPhase].weeks.length) {
+    currentPhase++;
+    currentWeek = 0;
+  }
+  renderAll();
+}
+
+function renderAll() {
+  renderPhaseTabs();
+  updateSavedInfo();
+  renderRating();
+  const phaseView = document.getElementById("phaseView");
+  const flaggedView = document.getElementById("flaggedView");
+  const backlogView = document.getElementById("backlogView");
+  const sidebar = document.getElementById("sidebar");
+  const layout = document.getElementById("layoutGrid");
+  phaseView.style.display = viewMode === "phase" ? "" : "none";
+  flaggedView.style.display = viewMode === "flagged" ? "" : "none";
+  backlogView.style.display = viewMode === "backlog" ? "" : "none";
+  const showSidebar = viewMode === "phase";
+  sidebar.style.display = showSidebar ? "" : "none";
+  layout.classList.toggle("no-sidebar", !showSidebar);
+  renderSidebar();
+  if (viewMode === "phase") {
+    renderProgBar();
+    renderWeek();
+  } else if (viewMode === "flagged") {
+    renderFlagged();
+  } else if (viewMode === "backlog") {
+    renderBacklog();
+  }
+}
+
+(async function init() {
+  const localState = state;
+  const serverState = await loadStateFromServer();
+  if (serverState) {
+    const localTime = localState.lastModified ? new Date(localState.lastModified).getTime() : 0;
+    const serverTime = serverState.lastModified ? new Date(serverState.lastModified).getTime() : 0;
+    if (localTime > serverTime) {
+      // This browser has newer marks than the server file (e.g. made before
+      // server sync existed, or while offline) — push them up instead of
+      // silently discarding them.
+      state = localState;
+      saveState();
+    } else {
+      state = serverState;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+  }
+  renderAll();
+})();
+setInterval(updateSavedInfo, 60000);
+</script>
+</body>
+</html>
